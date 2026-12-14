@@ -1,0 +1,55 @@
+name: Monitoring CI
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Bash and Compose
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Bash syntax
+        run: |
+          bash -n check_api.sh
+          bash -n analyze_logs.sh
+
+      - name: HTTP 200 from public API
+        run: |
+          for attempt in 1 2 3; do
+            if ./check_api.sh https://httpbin.org/status/200; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              sleep 3
+            fi
+          done
+          exit 1
+
+      - name: Analyze sample logs
+        run: |
+          ./analyze_logs.sh | tee /tmp/access-summary.txt
+          test "$(wc -l < access.log)" -ge 300
+          grep -Fx 'Всего запросов: 300' /tmp/access-summary.txt
+          grep -Fx 'Запросы с кодами 4xx: 120' /tmp/access-summary.txt
+          grep -Fx 'Запросы с кодами 5xx: 60' /tmp/access-summary.txt
+
+      - name: Start Compose and check nginx proxy
+        run: |
+          docker compose config --quiet
+          docker compose up -d
+          docker compose ps
+          body=$(curl --fail --silent --show-error --retry 8 --retry-all-errors \
+            --retry-delay 2 --max-time 5 http://localhost:80/)
+          printf '%s\n' "$body"
+          test "$body" = 'Monitoring Service Active'
+
+      - name: Stop Compose
+        if: always()
+        run: docker compose down
