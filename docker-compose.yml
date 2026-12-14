@@ -1,0 +1,26 @@
+services:
+  api:
+    image: hashicorp/http-echo
+    command:
+      - "-listen=:8080"
+      - "-text=Monitoring Service Active"
+    networks:
+      - monitoring
+
+  proxy:
+    image: nginx:alpine
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - monitoring
+      - ingress
+
+networks:
+  monitoring:
+    internal: true
+  ingress:
+    driver: bridge
