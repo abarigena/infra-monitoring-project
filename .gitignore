@@ -1,0 +1,13 @@
+*.log
+*.tmp
+*.swp
+*~
+/tmp/
+/build/
+/dist/
+/out/
+/evidence/
+*.pcapng
+*.etl
+*.tar.gz
+.env
